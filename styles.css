@@ -153,3 +153,20 @@
  .reader-paper{padding:6px 8px}
  .reader-meta{padding:7px 9px}
 }
+
+/* V1.0.4 – foreground display wake lock. */
+.wake-control{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wake-control[data-active="true"]{color:#a7e8d8;border-color:#43897e;background:#1f463f}
+.wake-control[data-active="true"]:hover{background:#285b52}
+@media(max-width:720px){
+ .top-right{gap:5px}
+ .wake-control{padding:6px 8px}
+ #install{font-size:0;padding:6px 8px}
+ #install::after{content:"⇩";font-size:16px;line-height:1}
+}
+@media(max-width:350px){
+ .brand{gap:5px;font-size:17px}
+ .brand-mark{width:28px;height:28px;font-size:20px}
+ .topbar{padding:0 8px}
+ .top-right .quiet.dark{padding:5px 6px}
+}

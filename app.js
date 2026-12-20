@@ -525,9 +525,78 @@ function importPage(){
  on("paste-import","click",()=>{try{accept(M.validate(JSON.parse($("paste").value)))}catch(e){error(e)}});
  on("import-example","click",()=>$("paste").value=JSON.stringify(M.sample(),null,2));
 }
+/* Keep the display on only while TabStudio is in the foreground.
+   The browser/device remains free to deny or revoke the wake lock. */
+let keepDisplayOn=load("keepDisplayOn",true)!==false;
+let wakeSentinel=null,wakePending=false,wakeGeneration=0,wakePageHidden=false,wakeFailed=false,wakeLastAttempt=0;
+function wakeSupported(){return typeof navigator.wakeLock?.request==="function"}
+function wakeVisible(){return !wakePageHidden&&document.visibilityState!=="hidden"}
+function refreshWakeButton(){
+ const b=$("wake-display");if(!b)return;
+ const supported=wakeSupported(),active=!!wakeSentinel&&!wakeSentinel.released;
+ b.setAttribute("aria-pressed",String(supported&&keepDisplayOn));
+ b.dataset.active=String(active);
+ if(!supported){b.textContent="☀ Display";b.title="Dieser Browser unterstützt das Wachhalten des Bildschirms nicht."}
+ else if(!keepDisplayOn){b.textContent="☾ Auto";b.title="Normale Bildschirmabschaltung – antippen, um den Bildschirm wach zu halten."}
+ else if(active){b.textContent="☀ Wach";b.title="Bildschirm wird wach gehalten – antippen für normale Abschaltung."}
+ else if(wakeFailed){b.textContent="☀ Inaktiv";b.title="Bildschirm konnte nicht wach gehalten werden. Browser bzw. Energiesparmodus prüfen."}
+ else {b.textContent="☀ Wartet";b.title="Bildschirm wach halten – wartet auf Freigabe."}
+ b.setAttribute("aria-label",b.title);
+}
+async function requestWake(force=false,notifyUser=false){
+ if(!wakeSupported()||!keepDisplayOn||!wakeVisible()||wakePending||(wakeSentinel&&!wakeSentinel.released)){refreshWakeButton();return}
+ if(!force&&Date.now()-wakeLastAttempt<3000)return;
+ wakeLastAttempt=Date.now();wakePending=true;wakeFailed=false;refreshWakeButton();
+ const generation=wakeGeneration;
+ try{
+  const lock=await navigator.wakeLock.request("screen");
+  if(generation!==wakeGeneration||!keepDisplayOn||!wakeVisible()){
+   if(!lock.released)await lock.release();return;
+  }
+  if(lock.released){wakeFailed=true;return}
+  wakeSentinel=lock;
+  lock.addEventListener("release",()=>{
+   if(wakeSentinel===lock){wakeSentinel=null;wakeFailed=wakeVisible()&&keepDisplayOn;refreshWakeButton()}
+  });
+  if(notifyUser)toast("Bildschirm bleibt beim Verwenden von TabStudio an.");
+ }catch{
+  if(generation===wakeGeneration&&keepDisplayOn&&wakeVisible()){
+   wakeFailed=true;
+   if(notifyUser)toast("Wachhalten nicht möglich. Prüfe Browser und Energiesparmodus.");
+  }
+ }finally{
+  wakePending=false;refreshWakeButton();
+  // A visibility change or toggle may have happened during the async request.
+  if(generation!==wakeGeneration&&keepDisplayOn&&wakeVisible())void requestWake(true);
+ }
+}
+async function releaseWake(){
+ wakeGeneration++;const lock=wakeSentinel;wakeSentinel=null;wakeFailed=false;refreshWakeButton();
+ if(lock&&!lock.released){try{await lock.release()}catch{/* Already revoked by the OS. */}}
+}
+function initializeWake(){
+ refreshWakeButton();
+ const b=$("wake-display");if(b)b.onclick=()=>{
+  if(!wakeSupported()){toast("Dein Browser unterstützt diese Funktion nicht. Nutze ggf. die Display-Einstellungen deines Handys.");return}
+  keepDisplayOn=!keepDisplayOn;store("keepDisplayOn",keepDisplayOn);
+  if(keepDisplayOn){void requestWake(true,true)}
+  else{void releaseWake();toast("Normale Bildschirmabschaltung wieder aktiv.")}
+ };
+ document.addEventListener?.("visibilitychange",()=>{
+  if(wakeVisible())void requestWake(true);else void releaseWake();
+ });
+ window.addEventListener("pagehide",()=>{wakePageHidden=true;void releaseWake()});
+ window.addEventListener("pageshow",()=>{wakePageHidden=false;void requestWake(true)});
+ // Some browsers only grant the lock after interaction or revoke it if battery is low.
+ // Retry, with a throttle, when the user returns or interacts.
+ window.addEventListener("focus",()=>{void requestWake(true)});
+ document.addEventListener?.("click",()=>{void requestWake(false)});
+ document.addEventListener?.("keydown",()=>{void requestWake(false)});
+ void requestWake(true);
+}
 $("mute").onclick=()=>{settings.muted=!settings.muted;saveSettings();if(settings.muted)stopVoices()};
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;$("install").hidden=false});
 $("install").onclick=async()=>{if(installEvent){await installEvent.prompt();installEvent=null;$("install").hidden=true}};
 window.addEventListener("appinstalled",()=>{$("install").hidden=true});
 if("serviceWorker"in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
-saveSettings();renderRoute();
+saveSettings();renderRoute();initializeWake();
