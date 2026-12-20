@@ -1,5 +1,5 @@
-const CACHE="tabstudio-v1.0.1";
-const FILES=["./","./index.html","./styles.css?v=1.0.1","./music.js","./app.js?v=1.0.1","./manifest.json","./icons/icon-192.png","./icons/icon-512.png"];
+const CACHE="tabstudio-v1.0.2";
+const FILES=["./","./index.html","./styles.css?v=1.0.2","./music.js","./app.js?v=1.0.2","./manifest.json","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("tabstudio-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{

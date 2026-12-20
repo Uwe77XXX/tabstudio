@@ -80,6 +80,22 @@ function learnStaff(pitches,selected=null,showNames=false,interactive=true){
  s+=`<g class="note-hit" ${interactive?`tabindex="0" role="button" data-note="${p}" aria-label="${esc(M.midiName(p,settings.flat))}"`:""}><rect class="hit-outline" x="${x-16}" y="3" width="32" height="${g.height-9}" rx="7" fill="${active?C.soft:"transparent"}"/>${drawNote(x,y,g.top,g.bottom,{color:c,acc})}${showNames?`<text x="${x}" y="${g.height-7}" font-size="11" font-family="system-ui" text-anchor="middle" fill="${c}">${esc(M.midiName(p,settings.flat))}</text>`:""}<rect x="${x-16}" y="3" width="32" height="${g.height-9}" fill="transparent"/></g>`
  });return s+"</svg>";
 }
+// Landscape phone layout: fit the full pitch range without horizontal scrolling.
+const landscapeQuery="(orientation: landscape) and (max-height: 600px) and (max-width: 1200px)";
+const phoneLayout=()=>!!window.matchMedia?.("(max-width: 720px), "+landscapeQuery)?.matches;
+function isPhoneLandscape(){return !!window.matchMedia?.(landscapeQuery)?.matches}
+function learnStaffLayout(pitches,selected,showNames,interactive){
+ if(!isPhoneLandscape())return learnStaff(pitches,selected,showNames,interactive);
+ const available=$("learn-staff")?.clientWidth||Math.max(300,(window.innerWidth||800)-36);
+ // Keep each note target reasonably wide. Large chromatic ranges wrap into
+ // additional complete systems instead of becoming tiny or going offscreen.
+ const perLine=Math.max(8,Math.floor((available-52)/24));
+ if(pitches.length<=perLine)return learnStaff(pitches,selected,showNames,interactive);
+ const lines=Math.ceil(pitches.length/perLine),count=Math.ceil(pitches.length/lines);
+ let output="";
+ for(let i=0;i<pitches.length;i+=count)output+=learnStaff(pitches.slice(i,i+count),selected,showNames,interactive);
+ return output;
+}
 function fretboard({max,highlight=null,picked=null,target=null,names=false,compact=false}){
  const step=42,left=42,width=left+max*step+12,top=39,bottom=179;
  let s=`<svg class="fret-svg" role="group" aria-label="Gitarrengriffbrett" viewBox="0 ${compact?10:0} ${width} ${compact?174:205}" width="${width}" height="${compact?174:205}"><rect x="${left}" y="${top}" width="${max*step}" height="${bottom-top}" rx="4" fill="#293b39"/><rect x="0" y="${top}" width="${left-2}" height="${bottom-top}" rx="4" fill="#e9eeed"/>`;
@@ -114,9 +130,9 @@ function learn(){
  <div class="section-title learn-heading fret-heading"><h2>Gitarrengriffbrett</h2><span class="chip">e H G D A E</span></div>
  <div id="learn-fret" class="scroll"></div>
  <div id="note-info" aria-live="polite"></div>
- <p class="small learn-help">Bund 0 = Leersaite · Noten und Griffbrett seitlich verschieben.</p>
+ <p class="small learn-help">Bund 0 = Leersaite.<span class="portrait-scroll-hint"> · Noten und Griffbrett seitlich verschieben.</span><span class="landscape-fit-hint"> · Alle Noten und Bünde werden an die Bildschirmbreite angepasst.</span></p>
  </section>
- <details class="card learn-settings" id="learn-settings" ${(learnSettingsOpen??!window.matchMedia?.("(max-width: 720px)")?.matches)?"open":""}>
+ <details class="card learn-settings" id="learn-settings" ${(learnSettingsOpen??!phoneLayout())?"open":""}>
  <summary>Einstellungen <span class="small">· Bundbereich, Tonvorrat & Notennamen</span></summary>
  <div class="controls">
  <label class="ctrl">Griffbrett<select id="max">${[12,22,24].map(n=>`<option value="${n}" ${settings.max===n?"selected":""}>0–${n}. Bund</option>`).join("")}</select></label>
@@ -153,7 +169,7 @@ function updateLearn(){
  if(free&&!pitches.includes(note)){pitches.push(note);pitches.sort((a,b)=>a-b)}
  if(!free&&direction==="find")pitches=[q.note];
  if(!free&&!q)pitches=[64]; 
- replaceScroll("learn-staff",learnStaff(pitches,sel,free&&settings.names||!free&&revealed,free||direction==="read"),sel!=null?`[data-note="${sel}"]`:null);
+ replaceScroll("learn-staff",learnStaffLayout(pitches,sel,free&&settings.names||!free&&revealed,free||direction==="read"),sel!=null?`[data-note="${sel}"]`:null);
  const focusFret=free?(chosen||M.positions(note,settings.max).sort((a,b)=>a.f-b.f)[0]):direction==="read"?q?.target:revealed?(q?.selected||M.positions(q.note,settings.max).sort((a,b)=>a.f-b.f)[0]):null;
  replaceScroll("learn-fret",fretboard({max:settings.max,highlight:revealed?(free?note:q?.note):null,picked:free?chosen:q?.selected,target:!free&&direction==="read"?q?.target:null,names:free&&settings.names,compact:true}),focusFret?`[data-string="${focusFret.s}"][data-fret="${focusFret.f}"]`:null);
  bindSvg("learn-staff","[data-note]",el=>answer(+el.dataset.note));
@@ -171,6 +187,13 @@ function updateLearn(){
   info.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{const [s,f]=b.dataset.pos.split(",").map(Number);answer(M.OPEN[s]+f,{s,f})});
  }else info.innerHTML='<p class="small">Die Notennamen werden nach deiner Antwort angezeigt.</p>';
 }
+let learnResizeTimer=null,learnResizeWidth=window.innerWidth,learnResizeLandscape=isPhoneLandscape();
+window.addEventListener("resize",()=>{
+ const width=window.innerWidth,landscape=isPhoneLandscape();
+ if(width===learnResizeWidth&&landscape===learnResizeLandscape)return;
+ learnResizeWidth=width;learnResizeLandscape=landscape;clearTimeout(learnResizeTimer);
+ learnResizeTimer=setTimeout(()=>{if(currentRoute==="learn"&&$("learn-staff"))updateLearn()},100);
+});
 function durName(d){return ({"0.25":"Sechzehntel","0.5":"Achtel","0.75":"Punktierte Achtel","1":"Viertel","1.5":"Punktierte Viertel","2":"Halbe","3":"Punktierte Halbe","4":"Ganze"})[d]}
 function scoreData(){
  const pos=M.optimize(song.events,tabMode,tabMax,custom), measure=song.beats*4/song.beatType, marks=[], warnings=[];let offset=0;
