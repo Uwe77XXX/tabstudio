@@ -33,7 +33,7 @@ function sound(n,duration=.55){
 function stopVoices(){for(const o of activeVoices){try{o.stop()}catch{}}activeVoices.clear()}
 function route(){let r=location.hash.slice(1);return screens.some(s=>s[0]===r)?r:"home"}
 function nav(){ $("nav").innerHTML=screens.map(([id,icon,label])=>`<a class="navlink ${currentRoute===id?"active":""}" href="#${id}" ${currentRoute===id?'aria-current="page"':""}><span class="symbol" aria-hidden="true">${icon}</span>${label}</a>`).join("")}
-function page(title,desc,body,action=""){ $("main").innerHTML=`<div class="page-head"><div><div class="eyebrow">TabStudio</div><h1>${title}</h1><p class="sub">${desc}</p></div>${action}</div>${body}` }
+function page(title,desc,body,action=""){ $("main").dataset.route=currentRoute; $("main").innerHTML=`<div class="page-head"><div><div class="eyebrow">TabStudio</div><h1>${title}</h1><p class="sub">${desc}</p></div>${action}</div>${body}` }
 function on(id,event,fn){$(id)?.addEventListener(event,fn)}
 function renderRoute(){const r=route();if(r!==currentRoute){stopPlay();stopQuiz();if(scanURL){URL.revokeObjectURL(scanURL);scanURL=null}currentRoute=r;window.scrollTo(0,0)}nav();({home,learn,scan,import:importPage,library:libraryPage,editor,practice}[r])()}
 window.addEventListener("hashchange",renderRoute);
@@ -71,6 +71,8 @@ function drawRest(x,y,d,color){
 }
 function learnStaff(pitches,selected=null,showNames=false,interactive=true){
  const width=Math.max(360,64+pitches.length*33), g=staffGeom(pitches,settings.written,settings.flat);
+ const bottomEdge=Math.max(g.bottom+31,Math.max(...pitches.map(g.y))+(showNames?27:13));
+ g.height=bottomEdge;
  let s=`<svg class="staff-svg" role="group" aria-label="Interaktive Noten im Violinschlüssel" viewBox="0 0 ${width} ${g.height}" width="${width}" height="${g.height}">${staffLines(9,width-9,g.top)}${clef(12,g.top-6)}`;
  if(settings.written)s+=`<text x="27" y="${g.bottom+23}" text-anchor="middle" font-size="10" fill="${C.muted}">8</text>`;
  pitches.forEach((p,i)=>{
@@ -78,9 +80,9 @@ function learnStaff(pitches,selected=null,showNames=false,interactive=true){
  s+=`<g class="note-hit" ${interactive?`tabindex="0" role="button" data-note="${p}" aria-label="${esc(M.midiName(p,settings.flat))}"`:""}><rect class="hit-outline" x="${x-16}" y="3" width="32" height="${g.height-9}" rx="7" fill="${active?C.soft:"transparent"}"/>${drawNote(x,y,g.top,g.bottom,{color:c,acc})}${showNames?`<text x="${x}" y="${g.height-7}" font-size="11" font-family="system-ui" text-anchor="middle" fill="${c}">${esc(M.midiName(p,settings.flat))}</text>`:""}<rect x="${x-16}" y="3" width="32" height="${g.height-9}" fill="transparent"/></g>`
  });return s+"</svg>";
 }
-function fretboard({max,highlight=null,picked=null,target=null,names=false}){
+function fretboard({max,highlight=null,picked=null,target=null,names=false,compact=false}){
  const step=42,left=42,width=left+max*step+12,top=39,bottom=179;
- let s=`<svg class="fret-svg" role="group" aria-label="Gitarrengriffbrett" viewBox="0 0 ${width} 205" width="${width}" height="205"><rect x="${left}" y="${top}" width="${max*step}" height="${bottom-top}" rx="4" fill="#293b39"/><rect x="0" y="${top}" width="${left-2}" height="${bottom-top}" rx="4" fill="#e9eeed"/>`;
+ let s=`<svg class="fret-svg" role="group" aria-label="Gitarrengriffbrett" viewBox="0 ${compact?10:0} ${width} ${compact?174:205}" width="${width}" height="${compact?174:205}"><rect x="${left}" y="${top}" width="${max*step}" height="${bottom-top}" rx="4" fill="#293b39"/><rect x="0" y="${top}" width="${left-2}" height="${bottom-top}" rx="4" fill="#e9eeed"/>`;
  for(let f=0;f<=max;f++){
   const x=f?left+(f-.5)*step:24;
   s+=`<text x="${x}" y="23" text-anchor="middle" font-size="12" font-weight="650" fill="${C.muted}">${f}</text><line x1="${left+f*step}" x2="${left+f*step}" y1="${top}" y2="${bottom}" stroke="${f? "#a1b5b1":"#d1e4dc"}" stroke-width="${f?1.2:5}"/>`;
@@ -99,19 +101,31 @@ function fretboard({max,highlight=null,picked=null,target=null,names=false}){
 }
 function bindSvg(parent,selector,fn){$(parent).querySelectorAll(selector).forEach(el=>{el.addEventListener("click",()=>fn(el));el.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();fn(el)}})})}
 function replaceScroll(id,html,focusSelector=null){const el=$(id),scroll=el.scrollLeft, oldFocus=document.activeElement, key=oldFocus?.dataset?.note!=null?`[data-note="${oldFocus.dataset.note}"]`:oldFocus?.dataset?.string!=null?`[data-string="${oldFocus.dataset.string}"][data-fret="${oldFocus.dataset.fret}"]`:null;el.innerHTML=html;el.scrollLeft=scroll;if(key&&focusSelector===null)el.querySelector(key)?.focus({preventScroll:true});if(focusSelector){const t=el.querySelector(focusSelector);if(t){const a=t.getBoundingClientRect(),b=el.getBoundingClientRect();if(a.left<b.left||a.right>b.right)el.scrollLeft+=a.left-b.left-b.width/2+a.width/2}}}
+let learnSettingsOpen=null;
 function learn(){
  const modes=[["free","Freies Entdecken"],["find","Note → Griffbrett"],["read","Griffbrett → Note"],["time","60-Sekunden-Challenge"]];
  page("Noten & Griffbrett","Entdecke die Verbindung zwischen Notenbild und Gitarrensaiten.",`
  <div class="mode-strip">${modes.map(([id,label])=>`<button class="mode ${learnMode===id?"active":""}" data-mode="${id}" aria-pressed="${learnMode===id}">${label}</button>`).join("")}</div>
- <div class="card" style="margin-bottom:16px"><div class="controls">
+ <div class="learn-workspace">
+ <div id="quiz-panel"></div>
+ <section class="card learn-pair" aria-label="Noten und Griffbrett">
+ <div class="section-title learn-heading"><h2>Notensystem</h2><span class="chip">${settings.written?"Gitarrennotation · 8":"Klingende Tonhöhe"}</span></div>
+ <div id="learn-staff" class="scroll"></div>
+ <div class="section-title learn-heading fret-heading"><h2>Gitarrengriffbrett</h2><span class="chip">e H G D A E</span></div>
+ <div id="learn-fret" class="scroll"></div>
+ <div id="note-info" aria-live="polite"></div>
+ <p class="small learn-help">Bund 0 = Leersaite · Noten und Griffbrett seitlich verschieben.</p>
+ </section>
+ <details class="card learn-settings" id="learn-settings" ${(learnSettingsOpen??!window.matchMedia?.("(max-width: 720px)")?.matches)?"open":""}>
+ <summary>Einstellungen <span class="small">· Bundbereich, Tonvorrat & Notennamen</span></summary>
+ <div class="controls">
  <label class="ctrl">Griffbrett<select id="max">${[12,22,24].map(n=>`<option value="${n}" ${settings.max===n?"selected":""}>0–${n}. Bund</option>`).join("")}</select></label>
  <label class="ctrl">Tonvorrat<select id="chrom"><option value="0" ${!settings.chromatic?"selected":""}>Stammtöne</option><option value="1" ${settings.chromatic?"selected":""}>Alle Halbtöne</option></select></label>
  <label class="ctrl">Notenschreibweise<select id="written"><option value="1" ${settings.written?"selected":""}>Gitarre (8va)</option><option value="0" ${!settings.written?"selected":""}>Klingend</option></select></label>
  <label class="ctrl">Vorzeichen<select id="flat"><option value="0" ${!settings.flat?"selected":""}>Kreuz (♯)</option><option value="1" ${settings.flat?"selected":""}>Be (♭)</option></select></label>
  <label class="checkbox"><input type="checkbox" id="names" ${settings.names?"checked":""} ${learnMode!=="free"?"disabled":""}> Notennamen</label>
- </div></div><div id="quiz-panel"></div>
- <section class="card"><div class="section-title"><h2>Notensystem</h2><span class="chip">${settings.written?"Gitarrennotation · eine Oktave höher":"Klingende Tonhöhe"}</span></div><div id="learn-staff" class="scroll"></div><div id="note-info"></div></section>
- <section class="card"><div class="section-title"><h2>Gitarrengriffbrett</h2><span class="chip">Standardstimmung · e H G D A E</span></div><div id="learn-fret" class="scroll"></div><p class="small">Bünde 0 = Leersaite. Das Griffbrett lässt sich seitlich verschieben.</p></section>`);
+ </div></details></div>`);
+ on("learn-settings","toggle",e=>{learnSettingsOpen=e.target.open});
  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{stopQuiz();learnMode=b.dataset.mode;quiz=null;learn()});
  [["max","max",v=>+v],["chrom","chromatic",v=>v==="1"],["written","written",v=>v==="1"],["flat","flat",v=>v==="1"]].forEach(([id,key,convert])=>on(id,"change",e=>{settings[key]=convert(e.target.value);if(!M.positions(note,settings.max).length)note=64;chosen=null;stopQuiz();quiz=null;saveSettings();learn()}));
  on("names","change",e=>{settings.names=e.target.checked;saveSettings();updateLearn()});
@@ -141,7 +155,7 @@ function updateLearn(){
  if(!free&&!q)pitches=[64]; 
  replaceScroll("learn-staff",learnStaff(pitches,sel,free&&settings.names||!free&&revealed,free||direction==="read"),sel!=null?`[data-note="${sel}"]`:null);
  const focusFret=free?(chosen||M.positions(note,settings.max).sort((a,b)=>a.f-b.f)[0]):direction==="read"?q?.target:revealed?(q?.selected||M.positions(q.note,settings.max).sort((a,b)=>a.f-b.f)[0]):null;
- replaceScroll("learn-fret",fretboard({max:settings.max,highlight:revealed?(free?note:q?.note):null,picked:free?chosen:q?.selected,target:!free&&direction==="read"?q?.target:null,names:free&&settings.names}),focusFret?`[data-string="${focusFret.s}"][data-fret="${focusFret.f}"]`:null);
+ replaceScroll("learn-fret",fretboard({max:settings.max,highlight:revealed?(free?note:q?.note):null,picked:free?chosen:q?.selected,target:!free&&direction==="read"?q?.target:null,names:free&&settings.names,compact:true}),focusFret?`[data-string="${focusFret.s}"][data-fret="${focusFret.f}"]`:null);
  bindSvg("learn-staff","[data-note]",el=>answer(+el.dataset.note));
  bindSvg("learn-fret","[data-string]",el=>{const s=+el.dataset.string,f=+el.dataset.fret;answer(M.OPEN[s]+f,{s,f})});
  const panel=$("quiz-panel");
@@ -153,7 +167,7 @@ function updateLearn(){
  const info=$("note-info"),n=free?note:q?.note;
  if(revealed&&n!=null){
   const pp=M.positions(n,settings.max);
-  info.innerHTML=`<div class="note-info"><div><div class="big-note">${M.midiName(n,settings.flat)}</div><div class="small">${M.freq(n).toFixed(1)} Hz · klingend</div></div><div><div class="small" style="margin-bottom:6px">${pp.length} gleich klingende Positionen${settings.written?" · geschrieben: "+M.midiName(n+12,settings.flat):""}</div><div class="positions">${pp.map(p=>`<button data-pos="${p.s},${p.f}" class="pos ${chosen?.s===p.s&&chosen?.f===p.f?"chosen":""}" ${!free?"disabled":""}>${M.STRINGS[p.s]} · Bund ${p.f}</button>`).join("")}</div></div></div>`;
+  info.innerHTML=`<div class="note-info"><div class="note-summary"><div class="big-note">${M.midiName(n,settings.flat)}</div><div class="small">${M.freq(n).toFixed(1)} Hz · klingend</div></div><div><div class="small position-caption">${pp.length} gleich klingende Positionen${settings.written?" · geschrieben: "+M.midiName(n+12,settings.flat):""}</div><div class="positions">${pp.map(p=>`<button data-pos="${p.s},${p.f}" class="pos ${chosen?.s===p.s&&chosen?.f===p.f?"chosen":""}" ${!free?"disabled":""}>${M.STRINGS[p.s]} · Bund ${p.f}</button>`).join("")}</div></div></div>`;
   info.querySelectorAll("[data-pos]").forEach(b=>b.onclick=()=>{const [s,f]=b.dataset.pos.split(",").map(Number);answer(M.OPEN[s]+f,{s,f})});
  }else info.innerHTML='<p class="small">Die Notennamen werden nach deiner Antwort angezeigt.</p>';
 }
