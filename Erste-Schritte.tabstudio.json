@@ -1,0 +1,90 @@
+{
+  "format": "tabstudio",
+  "version": 1,
+  "title": "Erste Schritte – eigene Übung",
+  "tempo": 80,
+  "beats": 4,
+  "beatType": 4,
+  "events": [
+    {
+      "midi": 40,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 43,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 45,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 47,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 45,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 43,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 40,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": null,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 52,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 55,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 57,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 59,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 57,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 55,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": 52,
+      "duration": 1,
+      "flat": false
+    },
+    {
+      "midi": null,
+      "duration": 1,
+      "flat": false
+    }
+  ]
+}
