@@ -35,7 +35,7 @@ function route(){let r=location.hash.slice(1);return r==="sheet"||screens.some(s
 function nav(){ $("nav").innerHTML=screens.map(([id,icon,label])=>`<a class="navlink ${currentRoute===id?"active":""}" href="#${id}" ${currentRoute===id?'aria-current="page"':""}><span class="symbol" aria-hidden="true">${icon}</span>${label}</a>`).join("")}
 function page(title,desc,body,action=""){ $("main").dataset.route=currentRoute; $("main").innerHTML=`<div class="page-head"><div><div class="eyebrow">TabStudio</div><h1>${title}</h1><p class="sub">${desc}</p></div>${action}</div>${body}` }
 function on(id,event,fn){$(id)?.addEventListener(event,fn)}
-function renderRoute(){const r=route();if(r!==currentRoute){stopPlay();stopQuiz();if(sheetResize){sheetResize.disconnect();sheetResize=null}if(scanURL){URL.revokeObjectURL(scanURL);scanURL=null}currentRoute=r;window.scrollTo(0,0)}nav();({home,learn,scan,import:importPage,library:libraryPage,editor,practice,sheet:sheetReader}[r])()}
+function renderRoute(){const r=route();if(r!==currentRoute){stopPlay();stopQuiz();if(sheetResize){sheetResize.disconnect();sheetResize=null}if(scanURL){URL.revokeObjectURL(scanURL);scanURL=null}currentRoute=r;window.scrollTo(0,0)}syncReaderAppearance();nav();({home,learn,scan,import:importPage,library:libraryPage,editor,practice,sheet:sheetReader}[r])()}
 window.addEventListener("hashchange",renderRoute);
 function go(r){if(location.hash==="#"+r)renderRoute();else location.hash=r}
 function home(){
@@ -44,7 +44,7 @@ function home(){
  <div class="section-title"><h2>Module</h2><span class="chip green">Standardstimmung · E A D G H e</span></div>
  <div class="tile-grid">${screens.slice(1).map(([id,icon,label,desc])=>`<a class="tile" href="#${id}"><span class="tile-icon" aria-hidden="true">${icon}</span><h3>${label}</h3><p>${desc}</p><span class="arrow">→</span></a>`).join("")}</div>`);
 }
-const clef=(x,y)=>`<g transform="translate(${x} ${y})" aria-hidden="true" fill="none" stroke="${C.ink}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 42C30 45 30 25 15 26C1 27 2 42 13 43C26 44 31 37 27 28C23 17 10 10 12 0C14 -11 22 -13 21 -3C20 9 2 22 2 34C2 45 15 49 23 43M15 6L23 53C25 66 8 65 9 56"/><circle cx="12" cy="55" r="2" fill="${C.ink}"/></g>`;
+const clef=(x,y,color=C.ink)=>`<g transform="translate(${x} ${y})" aria-hidden="true" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 42C30 45 30 25 15 26C1 27 2 42 13 43C26 44 31 37 27 28C23 17 10 10 12 0C14 -11 22 -13 21 -3C20 9 2 22 2 34C2 45 15 49 23 43M15 6L23 53C25 66 8 65 9 56"/><circle cx="12" cy="55" r="2" fill="${color}"/></g>`;
 const noteStep=(m,flat=settings.flat,written=settings.written)=>M.pitch(m+(written?12:0),flat).step;
 const e4step=4*7+2;
 function staffGeom(pitches,written=true,flat=false){
@@ -52,12 +52,12 @@ function staffGeom(pitches,written=true,flat=false){
  const top=30+(max-e4step-8)*6,bottom=top+48, height=bottom+Math.max(0,e4step-min)*6+40;
  return {top,bottom,height,y:n=>bottom-(noteStep(n,flat,written)-e4step)*6};
 }
-function staffLines(x1,x2,top){return Array.from({length:5},(_,i)=>`<line x1="${x1}" x2="${x2}" y1="${top+i*12}" y2="${top+i*12}" stroke="#8b9aa5" stroke-width="1"/>`).join("")}
+function staffLines(x1,x2,top,color="#8b9aa5"){return Array.from({length:5},(_,i)=>`<line x1="${x1}" x2="${x2}" y1="${top+i*12}" y2="${top+i*12}" stroke="${color}" stroke-width="1"/>`).join("")}
 function ledgers(x,y,top,bottom,color=C.ink){let s="";for(let k=bottom+12;k<=y+.1;k+=12)s+=`<line x1="${x-12}" x2="${x+12}" y1="${k}" y2="${k}" stroke="${color}" stroke-width="1.3"/>`;for(let k=top-12;k>=y-.1;k-=12)s+=`<line x1="${x-12}" x2="${x+12}" y1="${k}" y2="${k}" stroke="${color}" stroke-width="1.3"/>`;return s}
-function drawNote(x,y,top,bottom,{duration=1,color=C.ink,acc=0}={}){
+function drawNote(x,y,top,bottom,{duration=1,color=C.ink,acc=0,paper="white"}={}){
  const b=duration===.75?.5:duration===1.5?1:duration===3?2:duration, hollow=b>=2, up=y>top+24, stemX=x+(up?6:-6),end=y+(up?-32:32);
  let s=ledgers(x,y,top,bottom,color);
- s+=`<ellipse cx="${x}" cy="${y}" rx="${b===4?8:7}" ry="4.6" transform="rotate(-16 ${x} ${y})" fill="${hollow?"white":color}" stroke="${color}" stroke-width="1.7"/>`;
+ s+=`<ellipse cx="${x}" cy="${y}" rx="${b===4?8:7}" ry="4.6" transform="rotate(-16 ${x} ${y})" fill="${hollow?paper:color}" stroke="${color}" stroke-width="1.7"/>`;
  if(b!==4)s+=`<line x1="${stemX}" x2="${stemX}" y1="${y}" y2="${end}" stroke="${color}" stroke-width="1.6"/>`;
  if(b<1){const sign=up?1:-1;for(let i=0;i<(b===.25?2:1);i++){const yy=end+sign*i*7;s+=`<path d="M ${stemX} ${yy} q ${13*sign} ${8*sign} ${7*sign} ${18*sign}" fill="none" stroke="${color}" stroke-width="2.1"/>`}}
  if(duration!==b)s+=`<circle cx="${x+12}" cy="${y-2}" r="2" fill="${color}"/>`;
@@ -307,7 +307,13 @@ function followActiveLine(containerId,i,lastLine){
 function bindPlayer(show,containerId){
  let lastLine=null;
  function buttons(){
-  $("play").textContent=playing?"❚❚ Anhalten":"▶ Abspielen";
+  const compact=currentRoute==="sheet"&&readerFocus;
+  $("play").textContent=compact?(playing?"❚❚":"▶"):(playing?"❚❚ Anhalten":"▶ Abspielen");
+  $("play").setAttribute("aria-label",playing?"Anhalten":"Abspielen");
+  $("play").title=playing?"Anhalten":"Abspielen";
+  $("stop").textContent=compact?"■":"■ Stopp";
+  $("stop").setAttribute("aria-label","Stopp");
+  $("stop").title="Stopp";
   $("stop").disabled=!playing&&playIndex<0;
  }
  function display(i){
@@ -365,6 +371,26 @@ function practice(){
 let readerMode=load("readerMode","notes");
 if(!["notes","tab","both"].includes(readerMode))readerMode="notes";
 let readerZoom=M.clamp(Number(load("readerZoom",100))||100,60,200);
+let readerFocus=load("readerFocus",false)===true, readerDark=load("readerDark",false)===true;
+function syncReaderAppearance(){
+ const sheet=currentRoute==="sheet";
+ document.documentElement?.classList.toggle("sheet-focus",sheet&&readerFocus);
+ document.documentElement?.classList.toggle("sheet-dark",sheet&&readerDark);
+ const meta=document.querySelector?.('meta[name="theme-color"]');
+ meta?.setAttribute("content",sheet&&readerDark?"#000000":"#141c28");
+}
+function syncReaderButtons(){
+ const focus=$("reader-focus"), theme=$("reader-theme");
+ focus.textContent=readerFocus?"⚙ Leiste":"⛶ Leiste ausblenden";
+ focus.setAttribute("aria-expanded",String(!readerFocus));
+ focus.setAttribute("aria-label",readerFocus?"Einstellungen einblenden":"Einstellungen ausblenden");
+ focus.title=readerFocus?"Einstellungen einblenden":"Einstellungen ausblenden";
+ theme.textContent=readerDark?"☀ Hell":"☾ Dunkel";
+ theme.setAttribute("aria-pressed",String(readerDark));
+ theme.setAttribute("aria-label",readerDark?"Hellen Hintergrund aktivieren":"Dunklen Hintergrund aktivieren");
+ theme.title=readerDark?"Heller Hintergrund":"Schwarzer Hintergrund, weiße Noten";
+}
+
 function readerRows(events,marks,logicalWidth){
  const left=79,right=11, max=Math.max(1,Math.min(32,Math.floor((logicalWidth-left-right)/36)));
  const rows=[];let start=0;
@@ -380,7 +406,7 @@ function readerRows(events,marks,logicalWidth){
 }
 const rhythmLabel=d=>({"0.25":"¼","0.5":"½","0.75":"¾","1":"1","1.5":"1½","2":"2","3":"3","4":"4"})[d]||String(d);
 function readerHTML(available,zoomPercent,mode,active=-1){
- const zoom=zoomPercent/100;
+ const zoom=zoomPercent/100, ink="var(--reader-ink)", muted="var(--reader-muted)", paper="var(--reader-paper)", line="var(--reader-line)", red="var(--reader-red)";
  const logicalWidth=Math.max(116,Math.floor(available/zoom));
  const {pos,marks}=scoreData(), notes=mode!=="tab",tabs=mode!=="notes",events=song.events;
  const rows=readerRows(events,marks,logicalWidth);
@@ -398,27 +424,27 @@ function readerHTML(available,zoomPercent,mode,active=-1){
   const slots=finalShort?max:items.length,space=(w-left-right)/Math.max(1,slots);
   const label=mode==="notes"?"Notensystem":mode==="tab"?"Tabulatur":"Noten und Tabulatur";
   let s=`<svg class="staff-svg reader-system" data-start="${start}" data-end="${end}" width="${physicalWidth}" height="${(height*physicalWidth/w).toFixed(2)}" viewBox="0 0 ${w} ${height}" role="group" aria-label="${label}, Zeile ${row+1}">`;
-  if(notes)s+=`${staffLines(7,w-7,top)}${clef(9,top-6)}<text x="24" y="${bottom+23}" text-anchor="middle" font-size="10" fill="${C.muted}">8</text><text x="52" y="${top+20}" text-anchor="middle" font-size="18" font-weight="bold" fill="${C.ink}">${song.beats}</text><text x="52" y="${top+41}" text-anchor="middle" font-size="18" font-weight="bold" fill="${C.ink}">${song.beatType}</text>`;
+  if(notes)s+=`${staffLines(7,w-7,top,line)}${clef(9,top-6,ink)}<text x="24" y="${bottom+23}" text-anchor="middle" font-size="10" fill="${muted}">8</text><text x="52" y="${top+20}" text-anchor="middle" font-size="18" font-weight="bold" fill="${ink}">${song.beats}</text><text x="52" y="${top+41}" text-anchor="middle" font-size="18" font-weight="bold" fill="${ink}">${song.beatType}</text>`;
   if(tabs){
-   if(!notes)s+=`<text x="8" y="12" font-family="system-ui" font-size="10" font-weight="700" fill="${C.muted}">${song.beats}/${song.beatType}</text>`;
-   M.STRINGS.forEach((name,i)=>s+=`<text x="18" y="${tabTop+i*16+4}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${C.muted}">${name}</text><line x1="30" x2="${w-7}" y1="${tabTop+i*16}" y2="${tabTop+i*16}" stroke="#a1aeb5"/>`);
+   if(!notes)s+=`<text x="8" y="12" font-family="system-ui" font-size="10" font-weight="700" fill="${muted}">${song.beats}/${song.beatType}</text>`;
+   M.STRINGS.forEach((name,i)=>s+=`<text x="18" y="${tabTop+i*16+4}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${muted}">${name}</text><line x1="30" x2="${w-7}" y1="${tabTop+i*16}" y2="${tabTop+i*16}" stroke="${line}"/>`);
   }
   let prev={};
   if(start>0&&!marks[start-1]){for(let k=start-1;k>=0&&!marks[k];k--){const e=events[k];if(e.midi!==null){const p=M.pitch(e.midi+12,e.flat);if(prev[p.step]===undefined)prev[p.step]=p.alt;}}}
   items.forEach((e,j)=>{
-   const i=start+j,x=left+(j+.5)*space,p=pos[i],color=C.ink;
+   const i=start+j,x=left+(j+.5)*space,p=pos[i],color=ink;
    s+=`<g class="reader-event note-hit ${i===active?"active":""}" tabindex="0" role="button" aria-label="${e.midi===null?"Pause":M.midiName(e.midi,e.flat)}, ${durName(e.duration)}, Ereignis ${i+1}" data-event="${i}"><rect class="reader-highlight hit-outline" x="${x-space/2+1}" y="2" width="${Math.max(1,space-2)}" height="${height-4}" rx="5" fill="transparent"/>`;
    if(notes){
     if(e.midi===null)s+=drawRest(x,top+24,e.duration,color);
-    else{const np=M.pitch(e.midi+12,e.flat),y=bottom-(np.step-e4step)*6,acc=np.alt||(prev[np.step]?2:0);s+=drawNote(x,y,top,bottom,{duration:e.duration,color,acc});prev[np.step]=np.alt}
+    else{const np=M.pitch(e.midi+12,e.flat),y=bottom-(np.step-e4step)*6,acc=np.alt||(prev[np.step]?2:0);s+=drawNote(x,y,top,bottom,{duration:e.duration,color,acc,paper});prev[np.step]=np.alt}
    }
    if(tabs){
-    if(p){const y=tabTop+p.s*16;s+=`<rect x="${x-10}" y="${y-8}" width="20" height="16" rx="3" fill="white"/><text x="${x}" y="${y+4}" font-size="13" text-anchor="middle" font-family="system-ui" font-weight="700" fill="${color}">${p.f}</text>`}
-    else if(e.midi!==null)s+=`<text x="${x}" y="${tabTop+45}" font-size="16" text-anchor="middle" fill="${C.red}">×</text>`;
-    else if(!notes)s+=`<rect x="${x-9}" y="${tabTop+32}" width="18" height="16" rx="3" fill="white"/><text x="${x}" y="${tabTop+44}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${C.muted}">P</text>`;
-    if(!notes)s+=`<text x="${x}" y="${tabTop+101}" font-family="system-ui" font-size="10" text-anchor="middle" fill="${C.muted}">${rhythmLabel(e.duration)}</text>`;
+    if(p){const y=tabTop+p.s*16;s+=`<rect x="${x-10}" y="${y-8}" width="20" height="16" rx="3" fill="${paper}"/><text x="${x}" y="${y+4}" font-size="14" text-anchor="middle" font-family="system-ui" font-weight="750" fill="${color}">${p.f}</text>`}
+    else if(e.midi!==null)s+=`<text x="${x}" y="${tabTop+45}" font-size="16" text-anchor="middle" fill="${red}">×</text>`;
+    else if(!notes)s+=`<rect x="${x-9}" y="${tabTop+32}" width="18" height="16" rx="3" fill="${paper}"/><text x="${x}" y="${tabTop+44}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${muted}">P</text>`;
+    if(!notes)s+=`<text x="${x}" y="${tabTop+101}" font-family="system-ui" font-size="10" text-anchor="middle" fill="${muted}">${rhythmLabel(e.duration)}</text>`;
    }
-   if(marks[i]){const xx=x+space/2-2;s+=`<path d="${notes?`M${xx} ${top}V${bottom}`:""} ${tabs?`M${xx} ${tabTop}V${tabTop+80}`:""}" stroke="#7d8b94" stroke-width="1.2"/>`;prev={}}
+   if(marks[i]){const xx=x+space/2-2;s+=`<path d="${notes?`M${xx} ${top}V${bottom}`:""} ${tabs?`M${xx} ${tabTop}V${tabTop+80}`:""}" stroke="${line}" stroke-width="1.2"/>`;prev={}}
    s+=`<rect x="${x-space/2}" y="2" width="${space}" height="${height-4}" fill="transparent"/></g>`;
   });
   return s+"</svg>";
@@ -428,11 +454,11 @@ let sheetResize=null;
 function sheetReader(){
  stopPlay();
  page(esc(song.title),"Notenblatt · "+song.beats+"/"+song.beatType+"-Takt · "+song.tempo+" BPM",`
- <section class="card reader-meta"><div class="section-title"><div class="actions"><a class="btn secondary" href="#library">← Bibliothek</a><a class="btn secondary" href="#editor">Bearbeiten</a><a class="btn secondary" href="#practice">Übungsstudio</a></div></div>${tempoControls()}</section>
+ <section class="card reader-meta" id="reader-meta"><div class="section-title"><div class="actions"><a class="btn secondary" href="#library">← Bibliothek</a><a class="btn secondary" href="#editor">Bearbeiten</a><a class="btn secondary" href="#practice">Übungsstudio</a></div></div>${tempoControls()}</section>
  <div id="player-bar" class="player-bar reader-bar card">
- <div class="reader-tools"><div class="reader-modes" role="group" aria-label="Notenblatt-Ansicht">
+ <div class="reader-tools"><div class="reader-modes" id="reader-modes" role="group" aria-label="Notenblatt-Ansicht">
  ${[["notes","Noten"],["tab","TAB"],["both","Beides"]].map(([value,label])=>`<button class="mode ${readerMode===value?"active":""}" data-reader-mode="${value}" aria-pressed="${readerMode===value}">${label}</button>`).join("")}</div>
- <div class="reader-zoom"><button class="quiet" id="zoom-out" aria-label="Verkleinern">−</button><label class="reader-zoom-label"><span id="zoom-value">${readerZoom}%</span><input id="zoom-range" type="range" aria-label="Notengröße" min="60" max="200" step="10" value="${readerZoom}"></label><button class="quiet" id="zoom-in" aria-label="Vergrößern">+</button><button class="quiet" id="zoom-reset" aria-label="Zoom zurücksetzen">100%</button></div></div>
+ <div class="reader-zoom" id="reader-zoom"><button class="quiet" id="zoom-out" aria-label="Verkleinern">−</button><label class="reader-zoom-label"><span id="zoom-value">${readerZoom}%</span><input id="zoom-range" type="range" aria-label="Notengröße" min="60" max="200" step="10" value="${readerZoom}"></label><button class="quiet" id="zoom-in" aria-label="Vergrößern">+</button><button class="quiet" id="zoom-reset" aria-label="Zoom zurücksetzen">100%</button></div><div class="reader-actions"><button class="quiet" id="reader-theme" aria-pressed="false">☾ Dunkel</button><button class="quiet" id="reader-focus" aria-controls="reader-meta reader-modes reader-zoom" aria-expanded="true">⛶ Leiste ausblenden</button></div></div>
  ${transportHTML()}</div>
  <section class="card reader-paper"><div id="reader-warning"></div><div id="reader-score" aria-label="Vollständiges Notenblatt"></div><p class="small reader-legend" id="reader-legend"></p></section>`);
  const host=$("reader-score");
@@ -448,9 +474,9 @@ function sheetReader(){
   const row=Array.from(host.querySelectorAll(".reader-system")).find(el=>el.getBoundingClientRect().bottom>top);
   return row?+row.dataset.start:null;
  }
- function render(keepPosition=false){
+ function render(keepPosition=false,anchorIndex=undefined){
   if(currentRoute!=="sheet")return;
-  const index=keepPosition?anchor():null;
+  const index=anchorIndex!==undefined?anchorIndex:keepPosition?anchor():null;
   actualWidth=Math.max(160,host.clientWidth||Math.floor((window.innerWidth||700)-44));
   host.innerHTML=readerHTML(actualWidth,readerZoom,readerMode,playIndex);
   $("reader-legend").textContent=readerMode==="tab"?"P = Pause · Zahlen unter den Saiten = Dauer in Viertelschlägen.":readerMode==="both"?"Gitarrennotation und zugehörige TAB-Zeile.":"Gitarrennotation (eine Oktave höher geschrieben als klingend).";
@@ -473,6 +499,16 @@ function sheetReader(){
   document.querySelectorAll("[data-reader-mode]").forEach(el=>{el.classList.toggle("active",el.dataset.readerMode===readerMode);el.setAttribute("aria-pressed",String(el.dataset.readerMode===readerMode))});
   render(true);
  });
+ function toggleFocus(){
+  const index=playing&&playIndex>=0?playIndex:anchor();
+  readerFocus=!readerFocus;store("readerFocus",readerFocus);
+  syncReaderAppearance();syncReaderButtons();player.buttons();
+  render(false,index);
+  if(index===null)window.scrollTo(0,0);
+ }
+ on("reader-focus","click",toggleFocus);
+ on("reader-theme","click",()=>{readerDark=!readerDark;store("readerDark",readerDark);syncReaderAppearance();syncReaderButtons()});
+ syncReaderAppearance();syncReaderButtons();
  on("zoom-out","click",()=>updateZoom(readerZoom-10));on("zoom-in","click",()=>updateZoom(readerZoom+10));on("zoom-reset","click",()=>updateZoom(100));
  on("zoom-range","input",e=>{$("zoom-value").textContent=e.target.value+"%"});
  on("zoom-range","change",e=>updateZoom(+e.target.value));

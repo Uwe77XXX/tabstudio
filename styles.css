@@ -170,3 +170,71 @@
  .topbar{padding:0 8px}
  .top-right .quiet.dark{padding:5px 6px}
 }
+
+/* V1.0.5 – distraction-free sheet reader and high-contrast night paper.
+   Never hide the restore button or playback controls. All note widths still
+   come from the reader's reflow engine, not from scaling the whole page. */
+.reader-paper{
+ --reader-ink:#162635;--reader-muted:#4f6272;--reader-line:#71808b;
+ --reader-paper:#fff;--reader-red:#b6403d;
+ background:var(--reader-paper);color:var(--reader-ink)
+}
+.reader-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.reader-actions .quiet{min-height:36px;padding:6px 10px;font-size:12px}
+.reader-actions #reader-focus{border-color:#81b9b1;color:var(--accent-dark)}
+.reader-tools{justify-content:flex-start}
+.reader-tools .reader-actions{margin-left:auto}
+.reader-paper .reader-event.active .reader-highlight{fill:#63c8a9;fill-opacity:.27;stroke:#248d7c;stroke-width:1}
+.sheet-focus .topbar,.sheet-focus .sidebar,.sheet-focus main[data-route="sheet"] .page-head,
+.sheet-focus main[data-route="sheet"] .reader-meta,.sheet-focus .reader-modes,
+.sheet-focus .reader-zoom,.sheet-focus .reader-bar .checkbox{display:none!important}
+.sheet-focus .shell{display:block;min-height:100vh;max-width:none;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+.sheet-focus main[data-route="sheet"]{max-width:none;padding:0 6px 18px}
+.sheet-focus .reader-bar{
+ top:0;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;
+ gap:6px;margin:0 0 4px;padding:5px 6px;border-radius:0 0 9px 9px;
+}
+.sheet-focus .reader-tools{flex:0 0 auto;margin:0;padding:0;border:0;gap:0}
+.sheet-focus .reader-actions{margin:0;gap:4px}
+.sheet-focus .reader-bar .transport-strip{flex:0 1 auto;flex-wrap:nowrap;justify-content:flex-end;gap:5px;min-width:0}
+.sheet-focus .transport-strip .actions{flex-wrap:nowrap;gap:4px}
+.sheet-focus .transport-strip .btn{min-width:38px;min-height:38px;padding:6px 8px;font-size:15px}
+.sheet-focus .reader-actions .quiet{min-height:38px;padding:6px 9px}
+.sheet-focus .reader-bar #progress{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-focus .reader-paper{padding:4px 6px;border-radius:7px;box-shadow:none}
+.sheet-focus .reader-legend{font-size:11px}
+.sheet-dark{
+ color-scheme:dark;--ink:#f7f7f7;--muted:#c0c5c9;--accent:#66c9b5;
+ --accent-dark:#a8e8d9;--accent-soft:#223e38;--bg:#000;--line:#393f45;
+ --surface:#111;--nav:#090b0d;--red:#ff9e9e;
+}
+.sheet-dark .sidebar,.sheet-dark .reader-bar{background:#121416;color:var(--ink)}
+.sheet-dark .navlink{color:#d7dde1}
+.sheet-dark .navlink.active{color:var(--accent-dark)}
+.sheet-dark .navlink:hover,.sheet-dark .btn.secondary:hover,.sheet-dark .quiet:hover{background:#252c30}
+.sheet-dark .reader-meta .btn.secondary,.sheet-dark .reader-bar .quiet,.sheet-dark .reader-bar .btn.secondary{
+ background:#1b2024;color:#fff;border-color:#48525a
+}
+.sheet-dark .reader-bar .btn:not(.secondary){background:#79dbc6;color:#101a18}
+.sheet-dark .reader-modes{background:#292e32}
+.sheet-dark .reader-modes .mode{color:#ccd2d6}
+.sheet-dark .reader-modes .mode.active{background:#355d55;color:#fff}
+.sheet-dark .reader-bar .chip{background:#293a36;color:#b9f1e2}
+.sheet-dark .reader-meta .ctrl,.sheet-dark .reader-bar .ctrl{color:#eee}
+.sheet-dark .reader-paper{
+ --reader-paper:#000;--reader-ink:#fff;--reader-muted:#e0e0e0;
+ --reader-line:#aeb8bf;--reader-red:#ff9b9b;background:#000;box-shadow:none;
+}
+.sheet-dark #reader-score .reader-system+.reader-system{border-color:#32383c}
+.sheet-dark .reader-paper .reader-event.active .reader-highlight{fill:#22594d;fill-opacity:.85;stroke:#aaf1dd;stroke-width:1.4}
+.sheet-dark .reader-paper .reader-event:not(.active):hover .reader-highlight{fill:#263b38;fill-opacity:.85}
+.sheet-dark .reader-paper .note-hit:focus-visible .hit-outline{stroke:#b0fae5}
+.sheet-dark .reader-paper .alert{background:#322818;color:#ffe4ae;border-color:#826335}
+@media(max-width:720px){
+ .reader-tools{gap:5px}
+ .reader-tools .reader-actions{margin-left:0}
+ .reader-actions .quiet{min-height:34px;padding:6px 9px}
+}
+@media(max-width:350px){
+ .sheet-focus .reader-bar #progress{display:none}
+}

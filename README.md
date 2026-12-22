@@ -1,4 +1,4 @@
-# TabStudio 1.0 – Noten & Gitarre
+# TabStudio 1.0.5 – Noten & Gitarre
 
 Eine statische, deutschsprachige Progressive Web App (PWA) ohne Server, Abonnements, API-Schlüssel oder externe Bibliotheken. Für E-Gitarre in Standardstimmung (E A D G H e). Eigene Musikstücke und Entwurf werden im lokalen Browser-Speicher gespeichert.
 
@@ -19,6 +19,7 @@ Zum rein lokalen Test: in diesem Verzeichnis einen Webserver starten, z. B. `pyt
 - **Noteneditor:** einstimmige Noten und Pausen eingeben, ändern, einfügen, löschen. Tonlängen, Tempo und Taktart. Automatische Tabulatur darunter. Die Griffwahl optimiert einfache Lage-/Bundwechsel (Anfänger, Rock/Metal, Solo, eigene bevorzugte Lage). Eine nicht spielbare Note im gewählten Bundbereich wird als × markiert.
 - **Bibliothek:** Stücke lokal speichern, öffnen, üben, löschen. JSON-Export für Datensicherung und Austausch.
 - **Übungsstudio:** synthetische Tonwiedergabe mit Noten-/Tab-/Griffbrettmarkierung; Tempo 30–240 BPM, Endlosschleife.
+- **Notenblatt:** Noten, TAB oder beides; Zoom mit automatischem Zeilenumbruch, automatische Scroll-Verfolgung, Lesemodus über „Leiste ausblenden“ und schwarzer Hintergrund über „Dunkel“. Im Lesemodus bleiben Leiste, Wiedergabe und Stopp erreichbar. Beide Ansichtsoptionen werden lokal gespeichert.
 - **Import:** TabStudio-JSON (Datei oder eingefügter Text) und begrenztes, unkomprimiertes MusicXML mit einer einzelnen Melodiestimme. MusicXML-Import prüft die gewünschte Oktavkonvention.
 - **Noten scannen:** Bild-/Kameraauswahl und Vorschau bzw. PDF-Dateiauswahl. Noch **keine integrierte optische Notenerkennung (OMR)**. Als Übergang: Vorlage in der App kopieren, Notenblatt in ChatGPT hochladen, Noten in TabStudio-JSON erzeugen lassen, die Datei importieren und gegen das Blatt prüfen.
 
