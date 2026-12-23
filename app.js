@@ -369,7 +369,7 @@ function practice(){
    The logical viewBox shrinks or expands as zoom changes, while each
    rendered system is exactly the current container width. */
 let readerMode=load("readerMode","notes");
-if(!["notes","tab","both"].includes(readerMode))readerMode="notes";
+if(!["notes","tab","both","rhythm"].includes(readerMode))readerMode="notes";
 let readerZoom=M.clamp(Number(load("readerZoom",100))||100,60,200);
 let readerFocus=load("readerFocus",false)===true, readerDark=load("readerDark",false)===true;
 function syncReaderAppearance(){
@@ -405,7 +405,99 @@ function readerRows(events,marks,logicalWidth){
  return rows;
 }
 const rhythmLabel=d=>({"0.25":"¼","0.5":"½","0.75":"¾","1":"1","1.5":"1½","2":"2","3":"3","4":"4"})[d]||String(d);
+/* Time-proportional TAB. All durations use exact integer sixteenth ticks.
+   Each vertical guide is a beat; barlines occur only at real measure boundaries.
+   At large zoom a long or dense measure can wrap at a beat without a fake barline. */
+function rhythmLayout(available,zoomPercent,events=song.events,beats=song.beats,beatType=song.beatType){
+ const beat=16/beatType, measure=beats*beat, gcd=(a,b)=>b?gcd(b,a%b):a;
+ let t=0,sub=beat;
+ const spans=events.map((event,i)=>{
+  const d=Math.round(event.duration*4), start=t;t+=d;sub=gcd(sub,d);
+  return {i,start,end:t,event};
+ });
+ const left=48,right=9,beatMin=Math.max(58,beat/sub*25);
+ const physicalWidth=Math.max(1,Math.round(available));
+ const w=Math.max(left+right+beatMin,Math.floor(physicalWidth/(zoomPercent/100)));
+ const maxBeats=Math.max(1,Math.floor((w-left-right)/beatMin));
+ const perRow=maxBeats>=beats?Math.max(beats,Math.floor(maxBeats/beats)*beats):maxBeats;
+ const scale=(w-left-right)/(perRow*beat);
+ const total=Math.ceil(t/measure)*measure;
+ const rows=[];let cursor=0;
+ while(cursor<total){
+  const remainingInMeasure=measure-(cursor%measure);
+  const length=perRow<beats?Math.min(perRow*beat,remainingInMeasure):perRow*beat;
+  const end=Math.min(cursor+length,total);
+  // A continuation is visual only, never a new sound or an extra event.
+  const items=spans.filter(s=>s.start>=cursor&&s.start<end);
+  const carry=spans.find(s=>s.start<cursor&&s.end>cursor)||null;
+  rows.push({start:cursor,end,items,carry});
+  cursor=end;
+ }
+ return {rows,beat,measure,sub,scale,w,left,right,physicalWidth,perRow};
+}
+function rhythmValue(value){
+ const whole=Math.floor(value), frac=value-whole;
+ const symbol=({"0.125":"⅛","0.25":"¼","0.375":"⅜","0.5":"½","0.625":"⅝","0.75":"¾","0.875":"⅞"})[String(frac)];
+ return frac===0?String(whole):symbol?(whole?String(whole):"")+symbol:String(value);
+}
+function rhythmCount(offset,beat){
+ if(offset===0)return "";
+ if(offset===beat/2)return "+";
+ if(offset===beat/4)return "e";
+ if(offset===beat*3/4)return "a";
+ return "·";
+}
+function rhythmHTML(available,zoomPercent,active=-1){
+ const layout=rhythmLayout(available,zoomPercent),{rows,beat,measure,sub,scale,w,left,physicalWidth}=layout;
+ const {pos}=scoreData();
+ const ink="var(--reader-ink)",muted="var(--reader-muted)",paper="var(--reader-paper)",line="var(--reader-line)",grid="var(--rhythm-grid)",hold="var(--rhythm-hold)";
+ const top=46,bottom=top+80,durationY=149,barY=161,height=175;
+ const slot=scale*sub,offset=slot/2;
+ return rows.map(({start,end,items,carry},row)=>{
+  const x=t=>left+(t-start)*scale, right=x(end);
+  const startIndex=items[0]?.i??carry?.i??song.events.length-1, endIndex=(items.at(-1)?.i??carry?.i??startIndex)+1;
+  let s=`<svg class="staff-svg reader-system rhythm-system" data-start="${startIndex}" data-end="${endIndex}" data-tick-start="${start}" data-tick-end="${end}" width="${physicalWidth}" height="${(height*physicalWidth/w).toFixed(2)}" viewBox="0 0 ${w} ${height}" role="group" aria-label="Rhythmus-TAB, Takt ${Math.floor(start/measure)+1}, Zeile ${row+1}">`;
+  s+=`<text x="5" y="12" font-size="12" font-weight="750" fill="${muted}">${song.beats}/${song.beatType}</text><text x="5" y="31" font-size="10" fill="${muted}">Zählzeit</text><text x="5" y="${durationY}" font-size="11" font-weight="700" fill="${muted}">Dauer</text>`;
+  M.STRINGS.forEach((name,i)=>s+=`<text x="18" y="${top+i*16+4}" text-anchor="middle" font-family="system-ui" font-size="13" font-weight="650" fill="${muted}">${name}</text><line x1="30" x2="${right}" y1="${top+i*16}" y2="${top+i*16}" stroke="${line}"/>`);
+  // The beat numbers and gridded subdivision labels stay aligned to every attack.
+  for(let t=start;t<end;t+=sub){
+   const b=t%beat, count=b===0?String(Math.floor((t%measure)/beat)+1):rhythmCount(b,beat);
+   const main=b===0;
+   if(main){
+    s+=`<line class="rhythm-beat-guide" x1="${x(t)}" x2="${x(t)}" y1="37" y2="${barY+4}" stroke="${grid}" stroke-width="1" stroke-dasharray="2 4"/>`;
+    if(t===start||t%measure===0)s+=`<text class="rhythm-measure-number" x="${x(t)+3}" y="12" font-size="11" font-weight="700" fill="${muted}">Takt ${Math.floor(t/measure)+1}${t%measure?" · Forts.":""}</text>`;
+   }
+   s+=`<text class="${main?"rhythm-beat-count":"rhythm-sub-count"}" data-count-tick="${t}" x="${x(t)+offset}" y="31" text-anchor="middle" font-size="${main?17:12}" font-weight="${main?800:600}" fill="${main?ink:muted}">${count}</text>`;
+  }
+  for(let t=Math.ceil(start/measure)*measure;t<=end;t+=measure){
+   s+=`<line class="rhythm-barline" data-bar-tick="${t}" x1="${x(t)}" x2="${x(t)}" y1="37" y2="${barY+4}" stroke="${ink}" stroke-width="1.8"/>`;
+  }
+  function lengthBar(span,from,to){
+   // Hollow/dashed rest bars distinguish silence from held sound.
+   const aa=x(from)+2,bb=x(to)-2;
+   return `<line class="rhythm-length" x1="${aa}" x2="${Math.max(aa,bb)}" y1="${barY}" y2="${barY}" stroke="${hold}" stroke-width="3" stroke-linecap="round"${span.event.midi===null?' stroke-dasharray="4 4"':""}/>`;
+  }
+  if(carry){
+   const until=Math.min(carry.end,end);
+   s+=`<g class="reader-hold ${carry.i===active?"active":""}" data-hold="${carry.i}" aria-hidden="true"><rect class="reader-highlight" x="${x(start)+1}" y="36" width="${Math.max(1,x(until)-x(start)-2)}" height="${height-40}" rx="5" fill="transparent"/>${lengthBar(carry,start,until)}</g>`;
+  }
+  items.forEach(span=>{
+   const {i,event:e}=span, p=pos[i], cx=x(span.start)+offset, to=Math.min(span.end,end), hitWidth=Math.max(1,x(to)-x(span.start));
+   s+=`<g class="reader-event note-hit ${i===active?"active":""}" tabindex="0" role="button" aria-label="${e.midi===null?"Pause":M.midiName(e.midi,e.flat)}, ${durName(e.duration)}, Ereignis ${i+1}" data-event="${i}" data-onset-tick="${span.start}"><rect class="reader-highlight hit-outline" x="${x(span.start)+1}" y="36" width="${Math.max(1,hitWidth-2)}" height="${height-40}" rx="5" fill="transparent"/>`;
+   if(p){
+    const y=top+p.s*16;
+    s+=`<rect x="${cx-10}" y="${y-9}" width="20" height="18" rx="3" fill="${paper}"/><text class="rhythm-fret" x="${cx}" y="${y+5.5}" text-anchor="middle" font-family="system-ui" font-size="16" font-weight="800" fill="${ink}">${p.f}</text>`;
+   }else if(e.midi===null){
+    s+=`<rect x="${cx-10}" y="${top+33}" width="20" height="18" rx="3" fill="${paper}"/><text x="${cx}" y="${top+47}" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="750" fill="${muted}">P</text>`;
+   }else s+=`<text x="${cx}" y="${top+47}" text-anchor="middle" font-size="16" fill="var(--reader-red)">×</text>`;
+   s+=`<text class="rhythm-duration-value" x="${cx}" y="${durationY}" text-anchor="middle" font-family="system-ui" font-size="15" font-weight="750" fill="${ink}">${rhythmValue((span.end-span.start)/beat)}</text>${lengthBar(span,span.start,to)}<rect x="${x(span.start)}" y="36" width="${hitWidth}" height="${height-40}" fill="transparent"/></g>`;
+  });
+  return s+"</svg>";
+ }).join("");
+}
+
 function readerHTML(available,zoomPercent,mode,active=-1){
+ if(mode==="rhythm")return rhythmHTML(available,zoomPercent,active);
  const zoom=zoomPercent/100, ink="var(--reader-ink)", muted="var(--reader-muted)", paper="var(--reader-paper)", line="var(--reader-line)", red="var(--reader-red)";
  const logicalWidth=Math.max(116,Math.floor(available/zoom));
  const {pos,marks}=scoreData(), notes=mode!=="tab",tabs=mode!=="notes",events=song.events;
@@ -417,7 +509,7 @@ function readerHTML(available,zoomPercent,mode,active=-1){
   const steps=items.filter(e=>e.midi!=null).map(e=>noteStep(e.midi,e.flat,true));
   const top=30+(Math.max(e4step+8,...steps)-e4step-8)*6,bottom=top+48,staffEnd=bottom+Math.max(0,e4step-Math.min(e4step,...steps))*6;
   const tabTop=notes?Math.max(staffEnd+31,bottom+36):23;
-  const height=tabs?tabTop+80+(notes?19:36):Math.max(staffEnd+19,bottom+31);
+  const height=tabs?tabTop+80+38:Math.max(staffEnd+19,bottom+31);
   const w=renderWidth,left=79,right=11;
   // Full-width lines; leave some trailing space in short final systems.
   const finalShort=end===events.length&&items.length<max;
@@ -442,7 +534,7 @@ function readerHTML(available,zoomPercent,mode,active=-1){
     if(p){const y=tabTop+p.s*16;s+=`<rect x="${x-10}" y="${y-8}" width="20" height="16" rx="3" fill="${paper}"/><text x="${x}" y="${y+4}" font-size="14" text-anchor="middle" font-family="system-ui" font-weight="750" fill="${color}">${p.f}</text>`}
     else if(e.midi!==null)s+=`<text x="${x}" y="${tabTop+45}" font-size="16" text-anchor="middle" fill="${red}">×</text>`;
     else if(!notes)s+=`<rect x="${x-9}" y="${tabTop+32}" width="18" height="16" rx="3" fill="${paper}"/><text x="${x}" y="${tabTop+44}" text-anchor="middle" font-family="system-ui" font-size="11" fill="${muted}">P</text>`;
-    if(!notes)s+=`<text x="${x}" y="${tabTop+101}" font-family="system-ui" font-size="10" text-anchor="middle" fill="${muted}">${rhythmLabel(e.duration)}</text>`;
+    s+=`<text x="${x}" y="${tabTop+103}" font-family="system-ui" font-size="15" font-weight="750" text-anchor="middle" fill="${ink}">${rhythmLabel(e.duration)}</text>`;
    }
    if(marks[i]){const xx=x+space/2-2;s+=`<path d="${notes?`M${xx} ${top}V${bottom}`:""} ${tabs?`M${xx} ${tabTop}V${tabTop+80}`:""}" stroke="${line}" stroke-width="1.2"/>`;prev={}}
    s+=`<rect x="${x-space/2}" y="2" width="${space}" height="${height-4}" fill="transparent"/></g>`;
@@ -457,15 +549,15 @@ function sheetReader(){
  <section class="card reader-meta" id="reader-meta"><div class="section-title"><div class="actions"><a class="btn secondary" href="#library">← Bibliothek</a><a class="btn secondary" href="#editor">Bearbeiten</a><a class="btn secondary" href="#practice">Übungsstudio</a></div></div>${tempoControls()}</section>
  <div id="player-bar" class="player-bar reader-bar card">
  <div class="reader-tools"><div class="reader-modes" id="reader-modes" role="group" aria-label="Notenblatt-Ansicht">
- ${[["notes","Noten"],["tab","TAB"],["both","Beides"]].map(([value,label])=>`<button class="mode ${readerMode===value?"active":""}" data-reader-mode="${value}" aria-pressed="${readerMode===value}">${label}</button>`).join("")}</div>
+ ${[["notes","Noten"],["tab","TAB"],["both","Beides"],["rhythm","Rhythmus"]].map(([value,label])=>`<button class="mode ${readerMode===value?"active":""}" data-reader-mode="${value}" aria-pressed="${readerMode===value}">${label}</button>`).join("")}</div>
  <div class="reader-zoom" id="reader-zoom"><button class="quiet" id="zoom-out" aria-label="Verkleinern">−</button><label class="reader-zoom-label"><span id="zoom-value">${readerZoom}%</span><input id="zoom-range" type="range" aria-label="Notengröße" min="60" max="200" step="10" value="${readerZoom}"></label><button class="quiet" id="zoom-in" aria-label="Vergrößern">+</button><button class="quiet" id="zoom-reset" aria-label="Zoom zurücksetzen">100%</button></div><div class="reader-actions"><button class="quiet" id="reader-theme" aria-pressed="false">☾ Dunkel</button><button class="quiet" id="reader-focus" aria-controls="reader-meta reader-modes reader-zoom" aria-expanded="true">⛶ Leiste ausblenden</button></div></div>
  ${transportHTML()}</div>
  <section class="card reader-paper"><div id="reader-warning"></div><div id="reader-score" aria-label="Vollständiges Notenblatt"></div><p class="small reader-legend" id="reader-legend"></p></section>`);
  const host=$("reader-score");
  let actualWidth=0;
  function show(i){
-  host.querySelectorAll(".reader-event.active").forEach(el=>el.classList.remove("active"));
-  if(i>=0)host.querySelector(`[data-event="${i}"]`)?.classList.add("active");
+  host.querySelectorAll(".reader-event.active, .reader-hold.active").forEach(el=>el.classList.remove("active"));
+  if(i>=0){host.querySelector(`[data-event="${i}"]`)?.classList.add("active");host.querySelectorAll(`[data-hold="${i}"]`).forEach(el=>el.classList.add("active"))}
  }
  const player=bindPlayer(show,"reader-score");
  function anchor(){
@@ -479,7 +571,7 @@ function sheetReader(){
   const index=anchorIndex!==undefined?anchorIndex:keepPosition?anchor():null;
   actualWidth=Math.max(160,host.clientWidth||Math.floor((window.innerWidth||700)-44));
   host.innerHTML=readerHTML(actualWidth,readerZoom,readerMode,playIndex);
-  $("reader-legend").textContent=readerMode==="tab"?"P = Pause · Zahlen unter den Saiten = Dauer in Viertelschlägen.":readerMode==="both"?"Gitarrennotation und zugehörige TAB-Zeile.":"Gitarrennotation (eine Oktave höher geschrieben als klingend).";
+  $("reader-legend").textContent=readerMode==="rhythm"?"Zählzeiten oben (+: und). Dauer unten in Zählzeiten · Linie = halten, P / gestrichelte Linie = Pause.":readerMode==="tab"?"P = Pause · Zahlen unter den Saiten = Dauer in Viertelschlägen.":readerMode==="both"?"Gitarrennotation und zugehörige TAB-Zeile · Dauer in Viertelschlägen.":"Gitarrennotation (eine Oktave höher geschrieben als klingend).";
   $("reader-warning").innerHTML=readerMode==="notes"?"":warnings();
   bindSvg("reader-score","[data-event]",el=>player.select(+el.dataset.event));
   if(index!==null){

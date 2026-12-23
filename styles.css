@@ -238,3 +238,13 @@
 @media(max-width:350px){
  .sheet-focus .reader-bar #progress{display:none}
 }
+
+/* V1.0.6 – time-proportional rhythm grid, independent of the compact reader. */
+.reader-paper{--rhythm-grid:#b0bec6;--rhythm-hold:#237a68}
+.sheet-dark .reader-paper{--rhythm-grid:#46555c;--rhythm-hold:#8adfce}
+.rhythm-system{font-family:system-ui,sans-serif}
+.rhythm-system .rhythm-beat-count,.rhythm-system .rhythm-duration-value,.rhythm-system .rhythm-fret{font-variant-numeric:tabular-nums}
+.reader-paper .reader-hold.active .reader-highlight{fill:#63c8a9;fill-opacity:.27;stroke:#248d7c;stroke-width:1}
+.sheet-dark .reader-paper .reader-hold.active .reader-highlight{fill:#22594d;fill-opacity:.85;stroke:#aaf1dd;stroke-width:1.4}
+.reader-modes{flex-wrap:wrap}
+@media(max-width:350px){.reader-modes .mode{padding-inline:7px}}
